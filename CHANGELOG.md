@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [9d45030] - 2026-12-28 23:30:19 IST
+
+- **Progression**: `a909984` --> `c4734a2` --> `9d45030`
+- **Old Commit Hash**: `a909984` (changelog commit: `c4734a2`)
+- **New Commit Hash**: `9d45030`
+- **Timestamp (IST)**: `2026-12-28 23:30:19 IST`
+- **Commit Message**: `chore: configure examscribe mobile project`
+
+### Progression Summary
+Configured ExamScribe in Source-Code/ as an Expo SDK 58 React Native TypeScript project with Android package org.socselite.examscribe.
+Added app.json permissions for RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, VIBRATE and WAKE_LOCK plus iOS microphone usage text.
+Added tsconfig.json, Babel/ESLint config, .env.example, Source-Code/.gitignore, typed env config, minimal Expo Router bootstrap screens and package-lock.json.
+Preserved root template config and dependencies; typecheck, lint, config, install --check and expo-doctor (20/20) all pass.
+
+### Keylogger Report
+Checked setup/keylogger/Windows/logs/2026-12-28__22-23-21.log (1.1 KB, idle, 3343s old) against commit 9d45030.
+The log predates this checkpoint and contains only the initial ExamScribe prompt input, not the Expo configuration files.
+check.ps1 reports BUILT no / RUNNING no; no new keystroke log exists for this commit.
+Source-Code/.gitignore excludes .env*, node_modules and local databases, and the template keylogger remains untouched and unused.
+
+---
+
 ## [a909984] - 2026-12-28 22:57:19 IST
 
 - **Progression**: `7e062c6` --> `3ab9e29` --> `a909984`
