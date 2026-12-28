@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [7e062c6] - 2026-12-28 22:53:01 IST
+
+- **Progression**: `8c5ee95` --> `a207d9d` --> `7e062c6`
+- **Old Commit Hash**: `8c5ee95` (changelog commit: `a207d9d`)
+- **New Commit Hash**: `7e062c6`
+- **Timestamp (IST)**: `2026-12-28 22:53:01 IST`
+- **Commit Message**: `docs: define examscribe requirement`
+
+### Progression Summary
+Added REQUIREMENTS.md defining ExamScribe user roles, full examination workflow and functional/non-functional/accessibility/voice/offline/security requirements.
+Every requirement includes measurable acceptance criteria plus a verification summary and open questions.
+Specified offline on-device STT/TTS, 60-minute timer integrity, formatted answer-sheet export and WCAG 2.2 AA accessibility.
+No application features were implemented; the document is technology-agnostic pending the stack decision.
+
+### Keylogger Report
+Checked setup/keylogger/Windows/logs/2026-12-28__22-23-21.log (1.1 KB, idle, 1131s old) against commit 7e062c6.
+The log contains only the earlier ExamScribe prompt input, not the requirements text authored in this checkpoint.
+check.ps1 reports BUILT no / RUNNING no; no new keystroke log exists for this commit.
+SEC-06 explicitly prohibits keystroke logging and requires removing or disabling the template keylogger before candidate use.
+
+---
+
 ## [8c5ee95] - 2026-12-28 22:36:08 IST
 
 - **Progression**: `050b375` --> `8c5ee95`
