@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [8c5ee95] - 2026-12-28 22:36:08 IST
+
+- **Progression**: `050b375` --> `8c5ee95`
+- **Old Commit Hash**: `050b375`
+- **New Commit Hash**: `8c5ee95`
+- **Timestamp (IST)**: `2026-12-28 22:36:08 IST`
+- **Commit Message**: `docs: inspect common template for examscribe`
+
+### Progression Summary
+Added INSPECTION_REPORT.md auditing the Common-Template architecture, folders, configuration, build setup and agent wiring.
+Confirmed the template is Flutter-only with no application source, pinned versions, reusable components, backend services or database configuration.
+Identified the React Native/Expo/TypeScript mismatch, missing Flutter/adb toolchain, global keylogger privacy risk and unignored .log files.
+Recommended Source-Code/ as the ExamScribe implementation location and recorded non-destructive check results.
+
+### Keylogger Report
+Checked setup/keylogger/Windows/logs/2026-12-28__22-23-21.log (1.1 KB, idle) against commit 8c5ee95.
+It captures the ExamScribe domain, app name, description and outcome typed into the prompt, not the inspection report itself.
+check.ps1 reports BUILT no / RUNNING no because klog.exe is missing, while untracked klog_main.exe and a recent .log remain on disk.
+Keystroke logs are no longer git-ignored after 050b375, so the report flags them as a critical privacy risk for ExamScribe.
+
+---
+
 ## [a2b4a70] - 2026-12-10 23:51:22 IST
 
 - **Progression**: `a46535e` --> `57bde24` --> `a2b4a70`
