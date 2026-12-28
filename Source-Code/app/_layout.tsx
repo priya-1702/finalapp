@@ -19,6 +19,10 @@ function RootNavigator() {
         }}
       >
         <Stack.Screen name="index" options={{ title: config.appName }} />
+        <Stack.Screen
+          name="design-system"
+          options={{ title: 'Design System', headerBackTitle: 'Back' }}
+        />
       </Stack>
     </>
   );
