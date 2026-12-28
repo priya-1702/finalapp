@@ -1,0 +1,33 @@
+# Expo / React Native generated output
+node_modules/
+.expo/
+dist/
+web-build/
+android/
+ios/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Local environment and secrets - never commit
+.env
+.env.*
+!.env.example
+
+# Local databases, exports and logs
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.log
+*.apk
+*.aab
+
+# Tooling
+coverage/
+__pycache__/
+.DS_Store
+Thumbs.db

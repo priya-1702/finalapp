@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "ExamScribe",
+    "slug": "examscribe",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "examscribe",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.socselite.examscribe",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "ExamScribe uses the microphone only while you dictate exam answers. Speech is processed on your device and is not saved as audio."
+      }
+    },
+    "android": {
+      "package": "org.socselite.examscribe",
+      "versionCode": 1,
+      "permissions": [
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "VIBRATE",
+        "WAKE_LOCK"
+      ]
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT"
+        }
+      ],
+      "expo-font",
+      "expo-asset"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
