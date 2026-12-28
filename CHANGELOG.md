@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [64804ea] - 2026-12-29 00:56:03 IST
+
+- **Progression**: `437013b` --> `4f0fa7c` --> `64804ea`
+- **Old Commit Hash**: `437013b` (changelog commit: `4f0fa7c`)
+- **New Commit Hash**: `64804ea`
+- **Timestamp (IST)**: `2026-12-29 00:56:03 IST`
+- **Commit Message**: `feat: implement spoken welcome experience`
+
+### Progression Summary
+Implemented the spoken welcome experience in Source-Code/src/screens/WelcomeScreen.tsx, wired as app/index.tsx; preserved the design-system preview at app/design-system.tsx.
+Added VoiceEngine in Source-Code/src/services/voiceEngine.ts using expo-speech with language/voice selection, serialized utterances, barge-in stop, spoken status/error reporting and an utterance timeout guard; injected SpeechAdapter for deterministic tests.
+Welcome opens by speaking 'Initializing voice engine. Please wait.', initializing TTS, then speaking 'Welcome to ExamScribe.', the exam purpose, available voice/button interaction and the readiness question. Spoken errors and status banners cover TTS, permission and recognition failures.
+Added on-device Android welcome response listening (yes/repeat) with non-voice button fallback and stopped TTS during capture; added 25 tests (41 total passing), typecheck, lint, config, expo install --check, expo-doctor (20/20) and Android Metro export all pass.
+
+### Keylogger Report
+Checked setup/keylogger/Windows/logs/2026-12-28__23-51-36.log (2 bytes) and 2026-12-29__00-41-48.log (0 bytes) against commit 64804ea.
+Neither log contains any welcome screen, voice engine or test source; check.ps1 reports BUILT no / RUNNING no / LOGGING no.
+The older 2026-12-28__22-23-21.log contains only the initial ExamScribe prompt input, not this implementation.
+No secrets, API keys or candidate data were committed.
+
+---
+
 ## [437013b] - 2026-12-29 00:42:52 IST
 
 - **Progression**: `9d45030` --> `a9b6b2c` --> `437013b`
