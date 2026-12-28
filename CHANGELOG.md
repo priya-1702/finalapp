@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [a909984] - 2026-12-28 22:57:19 IST
+
+- **Progression**: `7e062c6` --> `3ab9e29` --> `a909984`
+- **Old Commit Hash**: `7e062c6` (changelog commit: `3ab9e29`)
+- **New Commit Hash**: `a909984`
+- **Timestamp (IST)**: `2026-12-28 22:57:19 IST`
+- **Commit Message**: `docs: design examscribe system architecture`
+
+### Progression Summary
+Added ARCHITECTURE.md with the complete ExamScribe design for Expo/React Native/TypeScript, Python FastAPI, Supabase PostgreSQL/Auth, REST and SQLite.
+Included Mermaid system architecture and exam-session state diagrams, frontend/backend module layouts, PostgreSQL and SQLite entities, REST endpoints and sync/conflict rules.
+Documented local-authoritative offline examination, on-device STT/TTS pipeline, local storage encryption, error handling and traceability to REQUIREMENTS.md.
+Mapped the required Common Template adaptation and recorded stack, keylogger, iOS STT and clock-tampering risks; no application code was implemented.
+
+### Keylogger Report
+Checked setup/keylogger/Windows/logs/2026-12-28__22-23-21.log (1.1 KB, idle, 1386s old) against commit a909984.
+The log predates this checkpoint and contains only the initial ExamScribe prompt input, not the architecture document.
+check.ps1 reports BUILT no / RUNNING no; no new keystroke log exists for this commit.
+ARCHITECTURE.md requires removing the template keylogger and restoring *.log to .gitignore before implementation.
+
+---
+
 ## [7e062c6] - 2026-12-28 22:53:01 IST
 
 - **Progression**: `8c5ee95` --> `a207d9d` --> `7e062c6`
