@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [e57bfec] - 2026-12-29 06:25:15 IST
+
+- **Progression**: `64804ea` --> `42a389f` --> `e57bfec`
+- **Old Commit Hash**: `64804ea` (changelog commit: `42a389f`)
+- **New Commit Hash**: `e57bfec`
+- **Timestamp (IST)**: `2026-12-29 06:25:15 IST`
+- **Commit Message**: `feat: implement voice based student registration`
+
+### Progression Summary
+Implemented voice-based student registration in Source-Code/src/screens/RegistrationScreen.tsx and wired it from WelcomeScreen after the spoken readiness confirmation.
+On registration start the app speaks "What is your name?", starts on-device speech recognition (Android; web/browser fallback supported by platform check), converts the transcript to text, normalizes/validates it, speaks the recognized name back, and asks "Is your name correct?".
+Voice confirmation accepts Yes/No commands (including common variants like correct/wrong/nope). No repeats name capture and re-prompts; empty/unclear/no-speech/permission/recognition errors are spoken and shown with large accessible controls. The normal flow requires no keyboard typing.
+Only the confirmed display name is stored locally via expo-secure-store (Source-Code/src/services/studentProfile.ts); no audio, transcripts, or extra PII are persisted. Added registration parsing/validation tests (52 total passing) and verified typecheck, lint, expo config, expo install --check, expo-doctor (20/20), and Android export.
+
+### Keylogger Report
+Checked local keylogger log presence under setup/keylogger/Windows/logs (including 2026-12-29__06-10-42.log). Keylogger logs are unrelated to this registration implementation and were not staged or committed.
+No secrets, API keys, microphone audio, or student PII were added to git.
+
+---
+
 ## [64804ea] - 2026-12-29 00:56:03 IST
 
 - **Progression**: `437013b` --> `4f0fa7c` --> `64804ea`
