@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import {
   AccessibleButton,
@@ -19,9 +19,10 @@ import {
   VOICE_STATUS,
   VoiceEngine,
   startWelcomeVoiceInput,
+  studentProfileStore,
   voiceErrorMessage,
 } from '@/src/services';
-import type { VoiceEngineErrorCode, VoiceEngineStatus } from '@/src/services';
+import type { StudentProfile, VoiceEngineErrorCode, VoiceEngineStatus } from '@/src/services';
 import {
   WELCOME_READY_LINE,
   WELCOME_REPEAT_LINE,
@@ -30,52 +31,50 @@ import {
 } from '@/src/services';
 import { useTheme } from '@/src/theme';
 import type { ThemePreference } from '@/src/theme';
+import { RegistrationScreen } from './RegistrationScreen';
 
-/**
- * Spoken welcome experience. All steps are announced via TTS and mirrored on
- * screen so the student never has to read to proceed (VI-02, VI-07, A11Y-06).
- * Examination workflow is intentionally not started here.
- */
 export function WelcomeScreen() {
   const { theme, themePreference, setThemePreference, highContrast, setHighContrast } =
     useTheme();
-  const engineRef = useRef<VoiceEngine | null>(null);
   const [voiceStatus, setVoiceStatus] = useState<VoiceEngineStatus>('idle');
   const [statusMessage, setStatusMessage] = useState<string>(VOICE_STATUS.initializing);
   const [errorCode, setErrorCode] = useState<VoiceEngineErrorCode | null>(null);
   const [listening, setListening] = useState(false);
   const [lastHeard, setLastHeard] = useState<string | null>(null);
   const [welcomeComplete, setWelcomeComplete] = useState(false);
+  const [registrationRequested, setRegistrationRequested] = useState(false);
+  const [registeredName, setRegisteredName] = useState<string | null>(null);
   const [stopListening, setStopListening] = useState<(() => void) | null>(null);
+  const [engine] = useState(
+    () =>
+      new VoiceEngine({
+        language: config.sttLanguage,
+        rate: config.ttsRate,
+        onStatusChange: (status) => setVoiceStatus(status),
+        onError: (error) => setErrorCode(error.code),
+      }),
+  );
 
-  const reportError = useCallback(async (code: VoiceEngineErrorCode) => {
-    const message = voiceErrorMessage(code);
-    setErrorCode(code);
-    setListening(false);
-    setStatusMessage(message);
-    await engineRef.current?.speak(message);
-  }, []);
+  const reportError = useCallback(
+    async (code: VoiceEngineErrorCode) => {
+      const message = voiceErrorMessage(code);
+      setErrorCode(code);
+      setListening(false);
+      setStatusMessage(message);
+      await engine.speak(message);
+    },
+    [engine],
+  );
 
   useEffect(() => {
     let cancelled = false;
-    const voice = new VoiceEngine({
-      language: config.sttLanguage,
-      rate: config.ttsRate,
-      onStatusChange: (status) => {
-        if (!cancelled) setVoiceStatus(status);
-      },
-      onError: (error) => {
-        if (!cancelled) setErrorCode(error.code);
-      },
-    });
-    engineRef.current = voice;
 
     const speakError = async (code: VoiceEngineErrorCode) => {
       const message = voiceErrorMessage(code);
       setErrorCode(code);
       setListening(false);
       setStatusMessage(message);
-      await voice.speak(message);
+      await engine.speak(message);
     };
 
     const runWelcome = async () => {
@@ -83,24 +82,26 @@ export function WelcomeScreen() {
       setWelcomeComplete(false);
       setStatusMessage(VOICE_STATUS.initializing);
 
-      const initSpeech = await voice.speak(VOICE_STATUS.initializing);
+      const initSpeech = await engine.speak(VOICE_STATUS.initializing);
       if (cancelled) return;
       if (!initSpeech.ok) {
-        if (!initSpeech.cancelled) {
-          await speakError(initSpeech.error?.code ?? 'speak-failed');
-        }
+        if (!initSpeech.cancelled) await speakError(initSpeech.error?.code ?? 'speak-failed');
         return;
       }
 
-      const init = await voice.initialize();
+      const init = await engine.initialize();
       if (cancelled) return;
       if (!init.ready) {
         await speakError(init.error?.code ?? 'voices-unavailable');
         return;
       }
 
+      const existing = await studentProfileStore.load().catch(() => null);
+      if (cancelled) return;
+      if (existing?.displayName) setRegisteredName(existing.displayName);
+
       setStatusMessage(VOICE_STATUS.ready);
-      const spoken = await voice.speakAll(WELCOME_SPEECH_LINES);
+      const spoken = await engine.speakAll(WELCOME_SPEECH_LINES);
       if (cancelled || spoken.cancelled) return;
       if (!spoken.ok) {
         await speakError(spoken.error?.code ?? 'speak-failed');
@@ -114,21 +115,16 @@ export function WelcomeScreen() {
     void runWelcome();
     return () => {
       cancelled = true;
-      engineRef.current = null;
-      voice.dispose();
+      engine.dispose();
     };
-    // Run once on app open; config is static runtime configuration.
-  }, []);
+  }, [engine]);
 
   const repeatWelcome = useCallback(async () => {
-    const engine = engineRef.current;
-    if (!engine) return;
     stopListening?.();
     setListening(false);
     setErrorCode(null);
     setWelcomeComplete(false);
     setStatusMessage(WELCOME_REPEAT_LINE);
-
     const status = await engine.speak(WELCOME_REPEAT_LINE);
     if (!status.ok) {
       if (!status.cancelled) await reportError(status.error?.code ?? 'speak-failed');
@@ -141,29 +137,25 @@ export function WelcomeScreen() {
     }
     setWelcomeComplete(true);
     setStatusMessage('Welcome complete. You can begin when you are ready.');
-  }, [reportError, stopListening]);
+  }, [engine, reportError, stopListening]);
 
-  const confirmReady = useCallback(async () => {
-    const engine = engineRef.current;
-    if (!engine) return;
+  const beginRegistration = useCallback(async () => {
     stopListening?.();
     setListening(false);
     setErrorCode(null);
-    setStatusMessage('You are ready to begin.');
-    const spoken = await engine.speak(WELCOME_READY_LINE);
+    setStatusMessage('You are ready to begin. Registration will start now.');
+    const spoken = await engine.speak(`${WELCOME_READY_LINE} I will now ask for your name.`);
     if (!spoken.ok && !spoken.cancelled) {
       await reportError(spoken.error?.code ?? 'speak-failed');
+      return;
     }
-  }, [reportError, stopListening]);
+    setRegistrationRequested(true);
+  }, [engine, reportError, stopListening]);
 
   const listenForResponse = useCallback(async () => {
-    const engine = engineRef.current;
-    if (!engine) return;
     setErrorCode(null);
     setLastHeard(null);
-    // Barge-in: never play TTS while the microphone is capturing (VI-05, VI-06).
     await engine.stop();
-
     const stop = startWelcomeVoiceInput(config.sttLanguage, {
       onListening: () => {
         setListening(true);
@@ -172,22 +164,18 @@ export function WelcomeScreen() {
       onCommand: (command, transcript) => {
         setListening(false);
         setLastHeard(transcript);
-        if (command === 'ready') {
-          void confirmReady();
-        } else if (command === 'repeat') {
-          void repeatWelcome();
-        } else {
+        if (command === 'ready') void beginRegistration();
+        else if (command === 'repeat') void repeatWelcome();
+        else {
           setStatusMessage(WELCOME_UNRECOGNIZED_LINE);
           void engine.speak(WELCOME_UNRECOGNIZED_LINE);
         }
       },
-      onError: (code) => {
-        void reportError(code);
-      },
+      onError: (code) => void reportError(code),
       onEnd: () => setListening(false),
     });
     setStopListening(() => stop);
-  }, [confirmReady, repeatWelcome, reportError]);
+  }, [beginRegistration, engine, repeatWelcome, reportError]);
 
   const toggleListening = useCallback(() => {
     if (listening) {
@@ -199,6 +187,14 @@ export function WelcomeScreen() {
     void listenForResponse();
   }, [listening, listenForResponse, stopListening]);
 
+  const handleRegistered = useCallback(
+    async (displayName: string) => {
+      await studentProfileStore.save({ displayName } satisfies StudentProfile);
+      setRegisteredName(displayName);
+    },
+    [],
+  );
+
   const microphoneState: MicrophoneState = listening
     ? 'listening'
     : errorCode
@@ -206,7 +202,6 @@ export function WelcomeScreen() {
       : voiceStatus === 'speaking'
         ? 'processing'
         : 'idle';
-
   const listeningState: ListeningState = listening
     ? 'listening'
     : voiceStatus === 'speaking'
@@ -214,12 +209,28 @@ export function WelcomeScreen() {
       : errorCode
         ? 'stopped'
         : 'idle';
-
   const themeOptions: readonly { value: ThemePreference; label: string }[] = [
     { value: 'system', label: 'System' },
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ];
+
+  if (registrationRequested) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+        <RegistrationScreen engine={engine} onRegistered={handleRegistered} />
+        {registeredName ? (
+          <View style={{ paddingHorizontal: theme.spacing.xl, paddingBottom: theme.spacing.xl }}>
+            <StatusBanner
+              tone="success"
+              title="Registered student"
+              message={`Saved on this device: ${registeredName}`}
+            />
+          </View>
+        ) : null}
+      </View>
+    );
+  }
 
   return (
     <ScreenContainer
@@ -250,6 +261,14 @@ export function WelcomeScreen() {
         message={statusMessage}
       />
 
+      {registeredName ? (
+        <StatusBanner
+          tone="success"
+          title="Student profile on this device"
+          message={`Registered name: ${registeredName}`}
+        />
+      ) : null}
+
       <SectionHeader
         title="Your voice controls"
         caption="Press the Speak button, then say yes to begin or repeat to hear the welcome again."
@@ -273,9 +292,9 @@ export function WelcomeScreen() {
         label="Yes, I am ready to begin"
         iconName="checkmark-circle"
         variant="primary"
-        hint="Confirms that you are ready. The examination steps will start next."
+        hint="Confirms that you are ready and starts voice registration."
         loading={voiceStatus === 'speaking' && !welcomeComplete && !errorCode}
-        onPress={() => void confirmReady()}
+        onPress={() => void beginRegistration()}
       />
       <AccessibleButton
         label="Repeat welcome instructions"
@@ -285,21 +304,7 @@ export function WelcomeScreen() {
         onPress={() => void repeatWelcome()}
       />
 
-      {lastHeard ? (
-        <StatusBanner tone="info" title="I heard you say" message={lastHeard} />
-      ) : null}
-
-      <SectionHeader
-        title="Spoken instructions"
-        caption="Shown here for reference only. You can complete this step by voice."
-      />
-      <Card>
-        {WELCOME_SPEECH_LINES.map((line, index) => (
-          <AccessibleText key={index} variant="body" color="textPrimary">
-            {line}
-          </AccessibleText>
-        ))}
-      </Card>
+      {lastHeard ? <StatusBanner tone="info" title="I heard you say" message={lastHeard} /> : null}
 
       <SectionHeader title="Display" caption="Adjust contrast and theme at any time." />
       <SegmentedControl

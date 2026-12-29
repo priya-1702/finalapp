@@ -14,7 +14,8 @@ export interface WelcomeVoiceInputCallbacks {
 
 /** Offline on-device STT is only wired for Android in this welcome step (OFF-02). */
 export function isWelcomeVoiceInputSupported(): boolean {
-  return Platform.OS === 'android';
+  if (Platform.OS === 'android' || Platform.OS === 'web') return true;
+  return ExpoSpeechRecognitionModule.isRecognitionAvailable();
 }
 
 export function mapRecognitionError(code: ExpoSpeechRecognitionErrorCode): VoiceEngineErrorCode {
@@ -92,8 +93,10 @@ export function startWelcomeVoiceInput(
         lang: language,
         interimResults: false,
         maxAlternatives: 3,
-        requiresOnDeviceRecognition: true,
-        contextualStrings: ['yes', 'ready', 'begin', 'repeat', 'help'],
+        // Offline on-device recognition is required on Android (OFF-02). Web uses
+        // the browser speech engine because on-device mode is Android-specific.
+        requiresOnDeviceRecognition: Platform.OS === 'android',
+        contextualStrings: ['yes', 'ready', 'begin', 'repeat', 'help', 'no', 'correct', 'wrong'],
       });
     } catch {
       if (active) {
