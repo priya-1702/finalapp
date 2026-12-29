@@ -6,3 +6,5 @@ export * from './nameUtils';
 export * from './studentProfile';
 export * from './registrationScript';
 export * from './registrationVoiceInput';
+export * from './voiceConfirmation';
+export * from './confirmationVoiceInput';

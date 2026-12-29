@@ -3,7 +3,6 @@ import { View } from 'react-native';
 import {
   AccessibleButton,
   AccessibleText,
-  Badge,
   Card,
   ListeningIndicator,
   MicrophoneIndicator,
@@ -15,19 +14,20 @@ import type { ListeningState, MicrophoneState } from '@/src/components';
 import { config } from '@/src/config/env';
 import {
   VOICE_STATUS,
+  createStudentDetailsConfirmation,
+  createVoiceConfirmationController,
+  isConfirmationVoiceInputSupported,
   isRegistrationVoiceSupported,
   normalizeSpokenName,
-  parseYesNoCommand,
-  registrationConfirmPrompt,
+  parseConfirmationCommand,
+  startConfirmationVoiceInput,
   startNameCapture,
-  startWelcomeVoiceInput,
   validateSpokenName,
   voiceErrorMessage,
 } from '@/src/services';
 import type { VoiceEngine, VoiceEngineErrorCode } from '@/src/services';
 import {
   REGISTRATION_CONFIRMED,
-  REGISTRATION_CONFIRM_UNRECOGNIZED,
   REGISTRATION_NAME_NO_SPEECH,
   REGISTRATION_NAME_PROMPT,
   REGISTRATION_NAME_UNCLEAR,
@@ -44,7 +44,7 @@ type Step = 'askingName' | 'confirmingName' | 'saving' | 'done';
 
 /**
  * Voice-based student registration (FR-01, VI-02, VI-08, VI-09).
- * Normal flow requires no keyboard typing; only the student's name is stored.
+ * Uses reusable voice confirmations for student details (yes/no/repeat/cancel/go back).
  */
 export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenProps) {
   const { theme } = useTheme();
@@ -58,6 +58,7 @@ export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenP
   const stopCaptureRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(true);
   const promptedRef = useRef(false);
+  const savingRef = useRef(false);
 
   const stopListening = useCallback(() => {
     stopCaptureRef.current?.();
@@ -75,31 +76,44 @@ export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenP
     [engine],
   );
 
+  const [confirmation] = useState(() =>
+    createVoiceConfirmationController({
+      speak: async (message) => {
+        setStatusMessage(message);
+        await engine.speak(message);
+      },
+      onPrompt: (message) => setStatusMessage(message),
+    }),
+  );
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       stopCaptureRef.current?.();
+      confirmation.reset();
     };
-  }, []);
-
-  const promptForName = useCallback(
-    async (prompt: string) => {
-      if (!mountedRef.current) return;
-      setStep('askingName');
-      setCandidateName(null);
-      setHeardText(null);
-      setErrorCode(null);
-      setStatusMessage(prompt);
-      await engine.speak(prompt);
-    },
-    [engine],
-  );
+  }, [confirmation]);
 
   const handleNameTranscript = useCallback(
     async (transcript: string) => {
       const cleaned = normalizeSpokenName(transcript);
-      setHeardText(cleaned || transcript.trim());
+      const raw = transcript.trim();
+      const command = parseConfirmationCommand(raw);
+
+      // Allow voice control during name entry without treating command words as a name.
+      if (command === 'cancel') {
+        setHeardText(raw);
+        await speakStatus('Registration cancelled. Say your name when you are ready.');
+        return;
+      }
+      if (command === 'repeat') {
+        setHeardText(raw);
+        await speakStatus(REGISTRATION_NAME_PROMPT);
+        return;
+      }
+
+      setHeardText(cleaned || raw);
       const result = validateSpokenName(transcript);
       if (!result.name) {
         const message =
@@ -108,18 +122,64 @@ export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenP
         return;
       }
 
-      const confirmPrompt = registrationConfirmPrompt(result.name);
-      setCandidateName(result.name);
+      const name = result.name;
+      setCandidateName(name);
       setStep('confirmingName');
       setErrorCode(null);
-      setStatusMessage(confirmPrompt);
-      await engine.speak(confirmPrompt);
+
+      const request = createStudentDetailsConfirmation({
+        name,
+        onConfirm: async () => {
+          if (savingRef.current || !mountedRef.current) return;
+          savingRef.current = true;
+          setSaving(true);
+          setStep('saving');
+          setErrorCode(null);
+          setStatusMessage('Saving your name on this device.');
+          await engine.speak('Saving your name on this device.');
+          try {
+            await onRegistered(name);
+            if (!mountedRef.current) return;
+            setStep('done');
+            setStatusMessage(REGISTRATION_CONFIRMED);
+            await engine.speak(REGISTRATION_CONFIRMED);
+          } catch {
+            if (!mountedRef.current) return;
+            setStep('confirmingName');
+            setSaving(false);
+            savingRef.current = false;
+            await speakStatus('I could not save your name. Please try again, or ask for help.', 'speak-failed');
+            return;
+          }
+          setSaving(false);
+          savingRef.current = false;
+        },
+        onChange: async () => {
+          if (!mountedRef.current) return;
+          confirmation.reset();
+          setStep('askingName');
+          setCandidateName(null);
+          setHeardText(null);
+          setErrorCode(null);
+          setStatusMessage(REGISTRATION_RETRY_NAME);
+          await engine.speak(REGISTRATION_RETRY_NAME);
+        },
+        onCancel: async () => {
+          if (!mountedRef.current) return;
+          setStep('askingName');
+          setCandidateName(null);
+          setStatusMessage('Registration cancelled. Press Speak my name when you are ready.');
+        },
+      });
+
+      await confirmation.start(request);
     },
-    [engine, speakStatus],
+    [confirmation, engine, onRegistered, speakStatus],
   );
 
   const startNameListening = useCallback(async () => {
     stopListening();
+    confirmation.reset();
     setErrorCode(null);
     setHeardText(null);
     await engine.stop();
@@ -140,10 +200,9 @@ export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenP
       onEnd: () => setListening(false),
     });
     stopCaptureRef.current = stop;
-  }, [engine, handleNameTranscript, speakStatus, stopListening]);
+  }, [confirmation, engine, handleNameTranscript, speakStatus, stopListening]);
 
   useEffect(() => {
-    mountedRef.current = true;
     if (!promptedRef.current) {
       promptedRef.current = true;
       void (async () => {
@@ -158,50 +217,24 @@ export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenP
         }
       })();
     }
-    return () => {
-      mountedRef.current = false;
-      stopCaptureRef.current?.();
-    };
   }, [engine, startNameListening]);
 
-  const confirmYes = useCallback(async () => {
-    if (!candidateName || saving) return;
-    stopListening();
-    setSaving(true);
-    setStep('saving');
-    setErrorCode(null);
-    setStatusMessage('Saving your name on this device.');
-    try {
-      await onRegistered(candidateName);
-      setStep('done');
-      setStatusMessage(REGISTRATION_CONFIRMED);
-      await engine.speak(REGISTRATION_CONFIRMED);
-    } catch {
-      setStep('confirmingName');
-      setSaving(false);
-      await speakStatus(
-        'I could not save your name. Please try again, or ask for help.',
-        'speak-failed',
-      );
-      return;
-    }
-    setSaving(false);
-  }, [candidateName, engine, onRegistered, saving, speakStatus, stopListening]);
-
-  const confirmNo = useCallback(async () => {
-    stopListening();
-    await promptForName(REGISTRATION_RETRY_NAME);
-    if (mountedRef.current) {
-      await startNameListening();
-    }
-  }, [promptForName, startNameListening, stopListening]);
+  const confirmByCommand = useCallback(
+    async (command: 'yes' | 'no' | 'repeat' | 'cancel' | 'continue' | 'goBack') => {
+      stopListening();
+      setErrorCode(null);
+      await engine.stop();
+      await confirmation.handleCommand(command);
+    },
+    [confirmation, engine, stopListening],
+  );
 
   const startConfirmationListening = useCallback(async () => {
     if (!candidateName) return;
     stopListening();
     setErrorCode(null);
     await engine.stop();
-    const stop = startWelcomeVoiceInput(config.sttLanguage, {
+    const stop = startConfirmationVoiceInput(config.sttLanguage, {
       onListening: () => {
         setListening(true);
         setStatusMessage(VOICE_STATUS.listening);
@@ -209,14 +242,7 @@ export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenP
       onCommand: (command, transcript) => {
         setListening(false);
         setHeardText(transcript);
-        const yesNo = parseYesNoCommand(transcript);
-        if (yesNo === 'yes' || command === 'ready') {
-          void confirmYes();
-        } else if (yesNo === 'no' || command === 'repeat') {
-          void confirmNo();
-        } else {
-          void speakStatus(REGISTRATION_CONFIRM_UNRECOGNIZED);
-        }
+        void confirmation.handleCommand(command);
       },
       onError: (code) => {
         setListening(false);
@@ -225,7 +251,7 @@ export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenP
       onEnd: () => setListening(false),
     });
     stopCaptureRef.current = stop;
-  }, [candidateName, confirmNo, confirmYes, engine, speakStatus, stopListening]);
+  }, [candidateName, confirmation, engine, speakStatus, stopListening]);
 
   const toggleListening = useCallback(() => {
     if (listening) {
@@ -256,7 +282,7 @@ export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenP
         ? 'stopped'
         : 'idle';
 
-  const voiceSupported = isRegistrationVoiceSupported();
+  const voiceSupported = isRegistrationVoiceSupported() || isConfirmationVoiceInputSupported();
 
   return (
     <ScreenContainer
@@ -264,10 +290,6 @@ export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenP
       description="Speak your name. No typing is required for normal registration."
     >
       <Card tone="accent" accessibilityLabel="Voice registration">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
-          <Badge label="Voice first" tone="brand" />
-          <Badge label="Name only" tone="success" />
-        </View>
         <AccessibleText variant="bodyLarge" color="accentSoftText">
           ExamScribe asks for your name, speaks it back, and saves it only after you confirm.
         </AccessibleText>
@@ -331,7 +353,7 @@ export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenP
             label="Yes, my name is correct"
             iconName="checkmark-circle"
             variant="primary"
-            onPress={() => void confirmYes()}
+            onPress={() => void confirmByCommand('yes')}
             loading={saving}
             disabled={saving}
           />
@@ -339,15 +361,22 @@ export function RegistrationScreen({ engine, onRegistered }: RegistrationScreenP
             label="No, say my name again"
             iconName="refresh"
             variant="outline"
-            onPress={() => void confirmNo()}
+            onPress={() => void confirmByCommand('no')}
             disabled={saving}
           />
           <AccessibleButton
-            label={listening ? 'Stop listening' : 'Answer by voice: yes or no'}
+            label={listening ? 'Stop listening' : 'Answer by voice'}
             iconName={listening ? 'stop-circle' : 'mic'}
             variant={listening ? 'danger' : 'secondary'}
-            hint="Press, then say yes if your name is correct, or no to try again."
+            hint="Press, then say yes, no, repeat, cancel, continue, or go back."
             onPress={toggleListening}
+            disabled={saving}
+          />
+          <AccessibleButton
+            label="Repeat question"
+            iconName="volume-high"
+            variant="ghost"
+            onPress={() => void confirmByCommand('repeat')}
             disabled={saving}
           />
         </View>
